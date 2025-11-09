@@ -286,10 +286,14 @@ PROJECT_DETAIL = """
         <td class="right">€ {{ t.amount_fmt }}</td>
         <td>{{ t.note or "" }}</td>
         <td class="right">
-          <form method="post" action="{{ url_for('delete_tx', project_id=project.id, tx_id=t.id) }}" onsubmit="return confirm('Eliminare la transazione?');">
-            <button type="submit">Elimina</button>
-          </form>
-        </td>
+  <div class="row" style="gap:.5rem; justify-content:flex-end">
+    <a href="{{ url_for('edit_tx_form', project_id=project.id, tx_id=t.id) }}">Modifica</a>
+    <form method="post" action="{{ url_for('delete_tx', project_id=project.id, tx_id=t.id) }}" onsubmit="return confirm('Eliminare la transazione?');">
+      <button type="submit">Elimina</button>
+    </form>
+  </div>
+</td>
+
       </tr>
     {% endfor %}
     </tbody>
@@ -299,6 +303,30 @@ PROJECT_DETAIL = """
 {% endif %}
 
 <p><a href="{{ url_for('index') }}">← Torna ai progetti</a></p>
+"""
+EDIT_TX = """
+<h1>Modifica transazione</h1>
+
+<div class="card">
+  <form method="post" action="{{ url_for('edit_tx', project_id=project.id, tx_id=tx.id) }}" class="row">
+    <label>Chi ha prestato?
+      <select name="lender">
+        <option value="Ema" {{ 'selected' if tx.lender=='Ema' else '' }}>Ema</option>
+        <option value="Lux" {{ 'selected' if tx.lender=='Lux' else '' }}>Lux</option>
+      </select>
+    </label>
+    <label>Importo
+      <input name="amount" value="{{ tx.amount_prefill }}" required>
+    </label>
+    <label>Nota (opzionale)
+      <input name="note" value="{{ tx.note or '' }}">
+    </label>
+    <div class="row" style="gap:.5rem">
+      <button type="submit">Salva</button>
+      <a href="{{ url_for('project_detail', project_id=project.id) }}">Annulla</a>
+    </div>
+  </form>
+</div>
 """
 
 # -----------------------------------------------------------------------------
@@ -404,6 +432,7 @@ def delete_project(project_id):
     flash(("ok", "Progetto eliminato"))
     return redirect(url_for("index"))
 
+
 # -----------------------------------------------------------------------------
 # Transazioni
 # -----------------------------------------------------------------------------
@@ -461,6 +490,54 @@ def delete_tx(project_id, tx_id):
     db.session.delete(tx)
     db.session.commit()
     flash(("ok","Transazione eliminata"))
+    return redirect(url_for("project_detail", project_id=project.id))
+
+@app.route("/projects/<int:project_id>/tx/<int:tx_id>/edit", methods=["GET"])
+@login_required
+def edit_tx_form(project_id, tx_id):
+    project = Project.query.get_or_404(project_id)
+    tx = Transaction.query.filter_by(id=tx_id, project_id=project.id).first_or_404()
+
+    # amount prefill con virgola italiana
+    amount_prefill = format_eur(tx.amount_cents).replace(".", ",")
+    ctx = {
+        "project": project,
+        "tx": {
+            "id": tx.id,
+            "lender": tx.lender,
+            "amount_prefill": amount_prefill,
+            "note": tx.note or ""
+        }
+    }
+    return render(f"Modifica transazione #{tx.id}", render_template_string(EDIT_TX, **ctx))
+
+
+@app.route("/projects/<int:project_id>/tx/<int:tx_id>/edit", methods=["POST"])
+@login_required
+def edit_tx(project_id, tx_id):
+    project = Project.query.get_or_404(project_id)
+    tx = Transaction.query.filter_by(id=tx_id, project_id=project.id).first_or_404()
+
+    lender = request.form.get("lender")
+    amount = request.form.get("amount")
+    note   = (request.form.get("note") or "").strip()
+
+    if lender not in EMALUX:
+        flash(("err","Scegli Ema o Lux"))
+        return redirect(url_for("edit_tx_form", project_id=project.id, tx_id=tx.id))
+
+    try:
+        cents = parse_amount_to_cents(amount)
+    except ValueError as e:
+        flash(("err", str(e)))
+        return redirect(url_for("edit_tx_form", project_id=project.id, tx_id=tx.id))
+
+    tx.lender = lender
+    tx.amount_cents = cents
+    tx.note = note or None
+    db.session.commit()
+
+    flash(("ok","Transazione aggiornata"))
     return redirect(url_for("project_detail", project_id=project.id))
 
 # -----------------------------------------------------------------------------
