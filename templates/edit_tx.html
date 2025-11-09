@@ -1,0 +1,26 @@
+{% extends "base.html" %}
+{% block title %}Modifica transazione — EmaLux{% endblock %}
+{% block content %}
+  <h1 class="h4 mb-3">Modifica transazione</h1>
+  <form class="card card-body row g-2" method="post" action="{{ url_for('edit_tx', project_id=project.id, tx_id=tx.id) }}">
+    <div class="col-md-3">
+      <label class="form-label">Chi ha prestato?</label>
+      <select class="form-select" name="lender">
+        <option value="Ema" {{ 'selected' if tx.lender=='Ema' else '' }}>Ema</option>
+        <option value="Lux" {{ 'selected' if tx.lender=='Lux' else '' }}>Lux</option>
+      </select>
+    </div>
+    <div class="col-md-3">
+      <label class="form-label">Importo</label>
+      <input class="form-control" name="amount" value="{{ tx.amount_prefill }}" required>
+    </div>
+    <div class="col-md-6">
+      <label class="form-label">Nota (opz.)</label>
+      <input class="form-control" name="note" value="{{ tx.note or '' }}">
+    </div>
+    <div class="col-12 d-flex gap-2">
+      <button class="btn btn-primary">Salva</button>
+      <a class="btn btn-outline-secondary" href="{{ url_for('project_detail', project_id=project.id) }}">Annulla</a>
+    </div>
+  </form>
+{% endblock %}

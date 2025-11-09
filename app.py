@@ -5,27 +5,30 @@ import traceback
 from datetime import timedelta
 from decimal import ROUND_HALF_UP, Decimal, InvalidOperation
 
-from flask import (Flask, abort, flash, redirect, render_template_string,
-                   request, session, url_for)
+from flask import (Flask, flash, redirect, render_template_string, request,
+                   session, url_for)
 from flask_sqlalchemy import SQLAlchemy
 from werkzeug.security import check_password_hash
 
 # -----------------------------------------------------------------------------
-# Config base
+# Configurazione app
 # -----------------------------------------------------------------------------
 app = Flask(__name__)
+
+# In produzione imposta SECRET_KEY via env
 app.secret_key = os.environ.get("SECRET_KEY", "chiave-provvisoria")
 app.permanent_session_lifetime = timedelta(days=7)
 
-SESSION_COOKIE_SECURE = os.environ.get("SESSION_COOKIE_SECURE", "false").lower() in ("1","true","yes")
+# Cookie sicuri: in locale lasciali non-secure, in prod metti SESSION_COOKIE_SECURE=true
+SESSION_COOKIE_SECURE = os.environ.get("SESSION_COOKIE_SECURE", "false").lower() in ("1", "true", "yes")
 app.config.update(
     SESSION_COOKIE_HTTPONLY=True,
     SESSION_COOKIE_SAMESITE="Lax",
     SESSION_COOKIE_SECURE=SESSION_COOKIE_SECURE,
-    MAX_CONTENT_LENGTH=2 * 1024 * 1024,
+    MAX_CONTENT_LENGTH=2 * 1024 * 1024,  # 2MB
 )
 
-# DB SQLite (file locale)
+# Database: SQLite default, oppure Postgres se presenti DATABASE_URL
 app.config["SQLALCHEMY_DATABASE_URI"] = os.environ.get("DATABASE_URL", "sqlite:///data.db")
 app.config["SQLALCHEMY_TRACK_MODIFICATIONS"] = False
 db = SQLAlchemy(app)
@@ -34,6 +37,7 @@ db = SQLAlchemy(app)
 # Autenticazione: carica utenti da ENV o file fallback
 # -----------------------------------------------------------------------------
 def load_users():
+    # 1) ENV
     raw = os.environ.get("USERS_JSON")
     if raw:
         try:
@@ -45,12 +49,14 @@ def load_users():
             print("[USERS][ERR] USERS_JSON non parseabile:")
             traceback.print_exc()
 
+    # 2) File locale (fallback per sviluppo)
     base = os.path.dirname(__file__)
     for name in ("Users_Json.txt", "User_JSON.txt", "users.json"):
         path = os.path.join(base, name)
         if os.path.exists(path):
             try:
-                data = json.loads(open(path, "r", encoding="utf-8").read())
+                with open(path, "r", encoding="utf-8") as f:
+                    data = json.loads(f.read())
                 if isinstance(data, dict):
                     print(f"[USERS] File {name} → {list(data.keys())}")
                     return data
@@ -62,6 +68,7 @@ def load_users():
     return {}
 
 USERS = load_users()
+EMALUX = ("Ema", "Lux")
 
 # -----------------------------------------------------------------------------
 # Modelli
@@ -69,59 +76,48 @@ USERS = load_users()
 class Project(db.Model):
     id = db.Column(db.Integer, primary_key=True)
     name = db.Column(db.String(120), nullable=False, unique=True)
-    # per espansioni future: partecipanti custom; ora fissiamo Ema/Lux
 
 class Transaction(db.Model):
     id = db.Column(db.Integer, primary_key=True)
     project_id = db.Column(db.Integer, db.ForeignKey("project.id"), nullable=False, index=True)
-    lender = db.Column(db.String(10), nullable=False)  # "Ema" o "Lux"
-    amount_cents = db.Column(db.Integer, nullable=False)  # salviamo in centesimi
+    lender = db.Column(db.String(10), nullable=False)          # "Ema" o "Lux"
+    amount_cents = db.Column(db.Integer, nullable=False)       # importo in centesimi
     note = db.Column(db.String(250), nullable=True)
 
-    project = db.relationship("Project", backref=db.backref("transactions", lazy="dynamic", cascade="all, delete-orphan"))
+    project = db.relationship("Project",
+                              backref=db.backref("transactions", lazy="dynamic", cascade="all, delete-orphan"))
 
 with app.app_context():
     db.create_all()
 
 # -----------------------------------------------------------------------------
-# Utilità
+# Utilità business
 # -----------------------------------------------------------------------------
-EMALUX = ("Ema", "Lux")
-
 def parse_amount_to_cents(text: str) -> int:
     """
-    Accetta '500', '+500', '22,43', '22.43'.
-    Ritorna importo in centesimi (int), >0 sempre.
+    Accetta '500', '+500', '22,43', '22.43' e ritorna centesimi (int) > 0.
     """
     s = (text or "").strip()
-    # togli eventuale '+'
     if s.startswith("+"):
         s = s[1:].strip()
-    # sostituisci virgola con punto
     s = s.replace(",", ".")
     try:
         val = Decimal(s)
     except InvalidOperation:
         raise ValueError("Importo non valido")
-
     if val <= 0:
         raise ValueError("L'importo deve essere positivo")
-
-    # arrotonda a 2 decimali e converti in centesimi
     cents = int((val.quantize(Decimal("0.01"), rounding=ROUND_HALF_UP) * 100))
     return cents
 
 def format_eur(cents: int) -> str:
     val = Decimal(cents) / Decimal(100)
-    # formato italiano: virgola decimale
     return f"{val:.2f}".replace(".", ",")
 
 def compute_balance(project: Project) -> dict:
     """
-    Calcola saldo netto:
-    saldo_ema = somme prestate da Ema - somme prestate da Lux (visto dal lato Ema).
-    Se saldo_ema > 0 → Lux deve soldi a Ema.
-    Se saldo_ema < 0 → Ema deve soldi a Lux.
+    saldo = (somma prestiti Ema) - (somma prestiti Lux)
+    >0 → Lux deve a Ema; <0 → Ema deve a Lux.
     """
     q = project.transactions
     ema_cents = sum(t.amount_cents for t in q.filter_by(lender="Ema").all())
@@ -139,7 +135,7 @@ def login_required(fn):
     return wrapper
 
 # -----------------------------------------------------------------------------
-# Template (inline per semplicità)
+# Template inline
 # -----------------------------------------------------------------------------
 BASE = """
 <!doctype html><html lang="it"><meta charset="utf-8">
@@ -179,7 +175,6 @@ BASE = """
   {{ body|safe }}
 </body></html>
 """
-
 def render(page_title, body_html):
     return render_template_string(BASE, title=page_title, body=body_html)
 
@@ -286,14 +281,13 @@ PROJECT_DETAIL = """
         <td class="right">€ {{ t.amount_fmt }}</td>
         <td>{{ t.note or "" }}</td>
         <td class="right">
-  <div class="row" style="gap:.5rem; justify-content:flex-end">
-    <a href="{{ url_for('edit_tx_form', project_id=project.id, tx_id=t.id) }}">Modifica</a>
-    <form method="post" action="{{ url_for('delete_tx', project_id=project.id, tx_id=t.id) }}" onsubmit="return confirm('Eliminare la transazione?');">
-      <button type="submit">Elimina</button>
-    </form>
-  </div>
-</td>
-
+          <div class="row" style="gap:.5rem; justify-content:flex-end">
+            <a href="{{ url_for('edit_tx_form', project_id=project.id, tx_id=t.id) }}">Modifica</a>
+            <form method="post" action="{{ url_for('delete_tx', project_id=project.id, tx_id=t.id) }}" onsubmit="return confirm('Eliminare la transazione?');">
+              <button type="submit">Elimina</button>
+            </form>
+          </div>
+        </td>
       </tr>
     {% endfor %}
     </tbody>
@@ -304,6 +298,7 @@ PROJECT_DETAIL = """
 
 <p><a href="{{ url_for('index') }}">← Torna ai progetti</a></p>
 """
+
 EDIT_TX = """
 <h1>Modifica transazione</h1>
 
@@ -371,7 +366,7 @@ def logout():
     return redirect(url_for("login"))
 
 # -----------------------------------------------------------------------------
-# Progetti
+# Pagine / Progetti
 # -----------------------------------------------------------------------------
 @app.route("/")
 @login_required
@@ -431,7 +426,6 @@ def delete_project(project_id):
     db.session.commit()
     flash(("ok", "Progetto eliminato"))
     return redirect(url_for("index"))
-
 
 # -----------------------------------------------------------------------------
 # Transazioni
@@ -497,20 +491,12 @@ def delete_tx(project_id, tx_id):
 def edit_tx_form(project_id, tx_id):
     project = Project.query.get_or_404(project_id)
     tx = Transaction.query.filter_by(id=tx_id, project_id=project.id).first_or_404()
-
-    # amount prefill con virgola italiana
     amount_prefill = format_eur(tx.amount_cents).replace(".", ",")
     ctx = {
         "project": project,
-        "tx": {
-            "id": tx.id,
-            "lender": tx.lender,
-            "amount_prefill": amount_prefill,
-            "note": tx.note or ""
-        }
+        "tx": {"id": tx.id, "lender": tx.lender, "amount_prefill": amount_prefill, "note": tx.note or ""}
     }
     return render(f"Modifica transazione #{tx.id}", render_template_string(EDIT_TX, **ctx))
-
 
 @app.route("/projects/<int:project_id>/tx/<int:tx_id>/edit", methods=["POST"])
 @login_required
@@ -541,7 +527,7 @@ def edit_tx(project_id, tx_id):
     return redirect(url_for("project_detail", project_id=project.id))
 
 # -----------------------------------------------------------------------------
-# Avvio
+# Avvio locale
 # -----------------------------------------------------------------------------
 if __name__ == "__main__":
     port = int(os.environ.get("PORT", "5000"))

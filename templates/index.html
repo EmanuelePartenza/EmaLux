@@ -1,0 +1,45 @@
+{% extends "base.html" %}
+{% block title %}Progetti — EmaLux{% endblock %}
+{% block content %}
+  <div class="d-flex align-items-center justify-content-between mb-3">
+    <h1 class="h3 m-0">Progetti</h1>
+    <form class="d-flex gap-2" method="post" action="{{ url_for('create_project') }}">
+      <input class="form-control" name="name" placeholder="Nuovo progetto" required>
+      <button class="btn btn-primary" type="submit">Crea</button>
+    </form>
+  </div>
+
+  {% if projects %}
+    <div class="row g-3">
+      {% for p in projects %}
+        <div class="col-12">
+          <div class="card shadow-sm">
+            <div class="card-body d-flex justify-content-between align-items-center">
+              <div>
+                <a class="stretched-link text-decoration-none" href="{{ url_for('project_detail', project_id=p.id) }}">
+                  <h2 class="h5 mb-1">{{ p.name }}</h2>
+                </a>
+                <div class="text-muted small">Partecipanti: Ema & Lux</div>
+              </div>
+              <div class="text-end">
+                {% set saldo = balances[p.id]['saldo'] %}
+                {% if saldo > 0 %}
+                  <div><strong>Saldo:</strong> Lux deve € {{ balances[p.id]['saldo_fmt'] }} a Ema</div>
+                {% elif saldo < 0 %}
+                  <div><strong>Saldo:</strong> Ema deve € {{ balances[p.id]['saldo_fmt'] }} a Lux</div>
+                {% else %}
+                  <div><strong>Saldo:</strong> pari</div>
+                {% endif %}
+                <div class="text-muted small">
+                  Ema ha prestato € {{ balances[p.id]['ema_fmt'] }} • Lux ha prestato € {{ balances[p.id]['lux_fmt'] }}
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      {% endfor %}
+    </div>
+  {% else %}
+    <p class="text-muted">Nessun progetto. Crea il primo qui sopra.</p>
+  {% endif %}
+{% endblock %}
