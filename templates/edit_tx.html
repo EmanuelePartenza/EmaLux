@@ -2,7 +2,8 @@
 {% block title %}Modifica transazione — EmaLux{% endblock %}
 {% block content %}
   <h1 class="h4 mb-3">Modifica transazione</h1>
-  <form class="card card-body row g-2" method="post" action="{{ url_for('edit_tx', project_id=project.id, tx_id=tx.id) }}">
+  <form class="card card-body row g-2" method="post"
+        action="{{ url_for('edit_tx', project_id=project.id, tx_id=tx.id) }}">
     <div class="col-md-3">
       <label class="form-label">Chi ha prestato?</label>
       <select class="form-select" name="lender">
