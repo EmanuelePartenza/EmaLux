@@ -1,0 +1,42 @@
+{% extends "base.html" %}
+{% block title %}{{ project.name }} — Blog{% endblock %}
+{% block content %}
+  <div class="d-flex justify-content-between align-items-center mb-3">
+    <h1 class="h4 m-0">{{ project.name }} <span class="text-muted small">/ blog</span></h1>
+    <div class="d-flex gap-2">
+      <a class="btn btn-outline-secondary" href="{{ url_for('projects.index') }}">← Progetti</a>
+      <a class="btn btn-primary" href="{{ url_for('projects.blog_new', project_id=project.id) }}">Nuovo post</a>
+      <form method="post" action="{{ url_for('projects.delete_project', project_id=project.id) }}"
+            onsubmit="return confirm('Eliminare il progetto?');">
+        <button class="btn btn-outline-danger">Elimina progetto</button>
+      </form>
+    </div>
+  </div>
+
+  {% if posts %}
+    <div class="list-group">
+      {% for post in posts %}
+        <div class="list-group-item">
+          <div class="d-flex justify-content-between align-items-center">
+            <div>
+              <div class="fw-bold">{{ post.title }}</div>
+              <div class="text-muted small">{{ post.created_at.strftime('%Y-%m-%d %H:%M') }} • slug: {{ post.slug }}</div>
+            </div>
+            <div class="btn-group">
+              <a class="btn btn-sm btn-outline-primary"
+                 href="{{ url_for('projects.blog_edit', project_id=project.id, post_id=post.id) }}">Modifica</a>
+              <form method="post"
+                    action="{{ url_for('projects.blog_delete', project_id=project.id, post_id=post.id) }}"
+                    onsubmit="return confirm('Eliminare il post?');">
+                <button class="btn btn-sm btn-outline-danger">Elimina</button>
+              </form>
+            </div>
+          </div>
+          <div class="mt-2 text-break" style="white-space:pre-wrap">{{ post.content[:300] }}{% if post.content|length > 300 %}…{% endif %}</div>
+        </div>
+      {% endfor %}
+    </div>
+  {% else %}
+    <p class="text-muted">Nessun post. Crea il primo con “Nuovo post”.</p>
+  {% endif %}
+{% endblock %}

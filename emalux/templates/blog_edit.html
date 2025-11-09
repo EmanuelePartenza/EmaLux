@@ -1,0 +1,21 @@
+{% extends "base.html" %}
+{% block title %}{{ 'Modifica' if post else 'Nuovo' }} post — {{ project.name }}{% endblock %}
+{% block content %}
+  <h1 class="h4 mb-3">{{ 'Modifica' if post else 'Nuovo' }} post</h1>
+  <form class="card card-body row g-2" method="post"
+        action="{{ post and url_for('projects.blog_edit', project_id=project.id, post_id=post.id) or url_for('projects.blog_new', project_id=project.id) }}">
+    <div class="col-12">
+      <label class="form-label">Titolo</label>
+      <input class="form-control typewriter-input" name="title" value="{{ post.title if post else '' }}" required>
+    </div>
+    <div class="col-12">
+      <label class="form-label">Contenuto</label>
+      <textarea class="form-control typewriter-input" name="content" rows="10" required>{{ post.content if post else '' }}</textarea>
+      <div class="form-text">Supporta testo semplice. (Se vuoi, possiamo aggiungere Markdown in seguito.)</div>
+    </div>
+    <div class="col-12 d-flex gap-2">
+      <button class="btn btn-primary">Salva</button>
+      <a class="btn btn-outline-secondary" href="{{ url_for('projects.project_detail', project_id=project.id) }}">Annulla</a>
+    </div>
+  </form>
+{% endblock %}

@@ -1,7 +1,8 @@
 from flask import Blueprint, flash, redirect, render_template, request, url_for
+from slugify import slugify
 
 from .db import db
-from .models import Project, Transaction
+from .models import BlogPost, Project, Transaction
 from .utils import (EMALUX, LINE_RE, compute_balance, format_eur,
                     login_required, parse_amount_to_cents)
 
@@ -26,17 +27,30 @@ def index():
 @login_required
 def create_project():
     name = (request.form.get("name") or "").strip()
+    kind = (request.form.get("kind") or "ledger").strip()  # NEW
     if not name:
         flash(("err","Inserisci un nome progetto")); return redirect(url_for("projects.index"))
+    if kind not in ("ledger","blog"):
+        flash(("err","Tipo progetto non valido")); return redirect(url_for("projects.index"))
     if Project.query.filter_by(name=name).first():
         flash(("err","Esiste già un progetto con questo nome")); return redirect(url_for("projects.index"))
-    db.session.add(Project(name=name)); db.session.commit()
-    flash(("ok", f"Progetto '{name}' creato")); return redirect(url_for("projects.index"))
+    db.session.add(Project(name=name, kind=kind))
+    db.session.commit()
+    flash(("ok", f"Progetto '{name}' ({kind}) creato"))
+    return redirect(url_for("projects.index"))
+
 
 @bp.route("/projects/<int:project_id>")
 @login_required
 def project_detail(project_id):
     project = Project.query.get_or_404(project_id)
+    if project.kind == "blog":
+        # mostra lista post (blog)
+        posts = (BlogPost.query.filter_by(project_id=project.id)
+                 .order_by(BlogPost.created_at.desc()).all())
+        return render_template("blog_list.html", project=project, posts=posts)
+
+    # default/ledger: come prima
     b = compute_balance(project)
     txs = (Transaction.query.filter_by(project_id=project.id)
            .order_by(Transaction.id.desc()).all())
@@ -50,6 +64,7 @@ def project_detail(project_id):
         "txs": txs_view
     }
     return render_template("project_detail.html", **ctx)
+
 
 @bp.route("/projects/<int:project_id>/delete", methods=["POST"])
 @login_required
@@ -124,4 +139,69 @@ def edit_tx(project_id, tx_id):
         flash(("err", str(e))); return redirect(url_for("projects.edit_tx_form", project_id=project.id, tx_id=tx.id))
     tx.lender = lender; tx.amount_cents = cents; tx.note = note or None
     db.session.commit(); flash(("ok","Transazione aggiornata"))
+    return redirect(url_for("projects.project_detail", project_id=project.id))
+
+# --- BLOG: crea post ---
+@bp.route("/projects/<int:project_id>/blog/new", methods=["GET", "POST"])
+@login_required
+def blog_new(project_id):
+    project = Project.query.get_or_404(project_id)
+    if project.kind != "blog":
+        return redirect(url_for("projects.project_detail", project_id=project.id))
+
+    if request.method == "POST":
+        title = (request.form.get("title") or "").strip()
+        content = (request.form.get("content") or "").strip()
+        if not title or not content:
+            flash(("err","Titolo e contenuto sono obbligatori"))
+            return redirect(url_for("projects.blog_new", project_id=project.id))
+        base_slug = slugify(title)[:200] or "post"
+        slug = base_slug
+        # assicurati che sia unico
+        n = 1
+        while BlogPost.query.filter_by(slug=slug).first():
+            n += 1
+            slug = f"{base_slug}-{n}"
+        db.session.add(BlogPost(project_id=project.id, title=title, slug=slug, content=content))
+        db.session.commit()
+        flash(("ok","Post creato"))
+        return redirect(url_for("projects.project_detail", project_id=project.id))
+
+    return render_template("blog_edit.html", project=project, post=None)
+
+# --- BLOG: modifica post ---
+@bp.route("/projects/<int:project_id>/blog/<int:post_id>/edit", methods=["GET","POST"])
+@login_required
+def blog_edit(project_id, post_id):
+    project = Project.query.get_or_404(project_id)
+    post = BlogPost.query.filter_by(id=post_id, project_id=project.id).first_or_404()
+
+    if request.method == "POST":
+        title = (request.form.get("title") or "").strip()
+        content = (request.form.get("content") or "").strip()
+        if not title or not content:
+            flash(("err","Titolo e contenuto sono obbligatori"))
+            return redirect(url_for("projects.blog_edit", project_id=project.id, post_id=post.id))
+        if title != post.title:
+            base_slug = slugify(title)[:200] or "post"
+            slug = base_slug; n = 1
+            while BlogPost.query.filter(BlogPost.slug==slug, BlogPost.id!=post.id).first():
+                n += 1; slug = f"{base_slug}-{n}"
+            post.slug = slug
+        post.title = title
+        post.content = content
+        db.session.commit()
+        flash(("ok","Post aggiornato"))
+        return redirect(url_for("projects.project_detail", project_id=project.id))
+
+    return render_template("blog_edit.html", project=project, post=post)
+
+# --- BLOG: elimina post ---
+@bp.route("/projects/<int:project_id>/blog/<int:post_id>/delete", methods=["POST"])
+@login_required
+def blog_delete(project_id, post_id):
+    project = Project.query.get_or_404(project_id)
+    post = BlogPost.query.filter_by(id=post_id, project_id=project.id).first_or_404()
+    db.session.delete(post); db.session.commit()
+    flash(("ok","Post eliminato"))
     return redirect(url_for("projects.project_detail", project_id=project.id))

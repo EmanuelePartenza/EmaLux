@@ -4,3 +4,4 @@ gunicorn
 sqlalchemy
 flask_sqlalchemy
 psycopg2-binary
+python-slugify
