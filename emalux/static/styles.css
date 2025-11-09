@@ -27,3 +27,5 @@ input, select, button, table, th, td, .form-control, .form-select, .btn {
 .table td, .table th {
   vertical-align: middle;
 }
+h2.h5 { border-left: 4px solid var(--brand); padding-left: .5rem; }
+

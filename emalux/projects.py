@@ -11,17 +11,34 @@ bp = Blueprint("projects", __name__)
 @bp.route("/")
 @login_required
 def index():
-    projects = Project.query.order_by(Project.name.asc()).all()
+    # Sezioni separate
+    ledger_projects = (Project.query
+                       .filter_by(kind="ledger")
+                       .order_by(Project.name.asc())
+                       .all())
+    blog_projects = (Project.query
+                     .filter_by(kind="blog")
+                     .order_by(Project.name.asc())
+                     .all())
+
+    # Saldi solo per i Conti
     balances = {}
-    for p in projects:
+    for p in ledger_projects:
         b = compute_balance(p)
         balances[p.id] = {
             "ema_fmt":  format_eur(b["ema"]),
             "lux_fmt":  format_eur(b["lux"]),
             "saldo":    b["saldo"],
-            "saldo_fmt":format_eur(abs(b["saldo"]))
+            "saldo_fmt":format_eur(abs(b["saldo"])),
         }
-    return render_template("index.html", projects=projects, balances=balances)
+
+    return render_template(
+        "index.html",
+        ledger_projects=ledger_projects,
+        blog_projects=blog_projects,
+        balances=balances
+    )
+
 
 @bp.route("/projects/create", methods=["POST"])
 @login_required
