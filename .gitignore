@@ -2,5 +2,7 @@ __pycache__/
 *.pyc
 .env
 venv/
-
 Users_Json.txt
+instance/*.db
+*.sqlite
+*.sqlite3

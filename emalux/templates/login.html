@@ -5,12 +5,12 @@
     <div class="col-12 col-sm-8 col-md-6 col-lg-4">
       <h1 class="h4 mb-3">Accedi</h1>
       {% if error %}<div class="alert alert-danger">{{ error }}</div>{% endif %}
-      <form method="post" autocomplete="off" class="card card-body">
+      <form method="post" action="{{ url_for('auth.login') }}" autocomplete="off" class="card card-body">
         <label class="form-label">Utente
-          <input class="form-control" name="username" required autofocus>
+          <input class="form-control typewriter-input" name="username" required autofocus>
         </label>
         <label class="form-label mt-2">Password
-          <input class="form-control" type="password" name="password" required>
+          <input class="form-control typewriter-input" type="password" name="password" required>
         </label>
         <button class="btn btn-primary mt-3">Entra</button>
       </form>

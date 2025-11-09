@@ -3,7 +3,7 @@
 {% block content %}
   <div class="d-flex justify-content-between align-items-center mb-3">
     <h1 class="h4 m-0">{{ project.name }}</h1>
-    <form method="post" action="{{ url_for('delete_project', project_id=project.id) }}"
+    <form method="post" action="{{ url_for('projects.delete_project', project_id=project.id) }}"
           onsubmit="return confirm('Eliminare il progetto?');">
       <button class="btn btn-outline-danger">Elimina progetto</button>
     </form>
@@ -20,27 +20,29 @@
         {% else %}
           <div><strong>Saldo:</strong> pari</div>
         {% endif %}
-        <div class="text-muted small">Ema ha prestato € {{ balance['ema_fmt'] }} • Lux ha prestato € {{ balance['lux_fmt'] }}</div>
+        <div class="text-muted small">
+          Ema ha prestato € {{ balance['ema_fmt'] }} • Lux ha prestato € {{ balance['lux_fmt'] }}
+        </div>
       </div>
     </div>
   </div>
 
   <h2 class="h5">Aggiungi transazione</h2>
-  <form class="card card-body mb-3 row g-2" method="post" action="{{ url_for('add_tx', project_id=project.id) }}">
+  <form class="card card-body mb-3 row g-2" method="post" action="{{ url_for('projects.add_tx', project_id=project.id) }}">
     <div class="col-md-3">
       <label class="form-label">Chi ha prestato?</label>
-      <select class="form-select" name="lender">
+      <select class="form-select typewriter-input" name="lender">
         <option value="Ema">Ema</option>
         <option value="Lux">Lux</option>
       </select>
     </div>
     <div class="col-md-3">
       <label class="form-label">Importo</label>
-      <input class="form-control" name="amount" placeholder="es. 500 o 22,43" required>
+      <input class="form-control typewriter-input" name="amount" placeholder="es. 500 o 22,43" required>
     </div>
     <div class="col-md-4">
       <label class="form-label">Nota (opz.)</label>
-      <input class="form-control" name="note" placeholder="descrizione">
+      <input class="form-control typewriter-input" name="note" placeholder="descrizione">
     </div>
     <div class="col-md-2 d-grid">
       <label class="form-label invisible">.</label>
@@ -49,9 +51,9 @@
   </form>
 
   <h2 class="h6 text-muted">Oppure incolla riga veloce</h2>
-  <form class="card card-body mb-4" method="post" action="{{ url_for('quick_add', project_id=project.id) }}">
+  <form class="card card-body mb-4" method="post" action="{{ url_for('projects.quick_add', project_id=project.id) }}">
     <div class="input-group">
-      <input class="form-control" name="line" placeholder="Ema + 500  |  Lux 22,43  |  Ema 10.00">
+      <input class="form-control typewriter-input" name="line" placeholder="Ema + 500  |  Lux 22,43  |  Ema 10.00">
       <button class="btn btn-outline-secondary">Aggiungi riga</button>
     </div>
     <div class="form-text">Formato: <code>Ema + 500</code> (Ema → Lux) oppure <code>Lux 22,43</code> (Lux → Ema)</div>
@@ -73,8 +75,8 @@
             <td class="text-end">
               <div class="btn-group">
                 <a class="btn btn-sm btn-outline-primary"
-                   href="{{ url_for('edit_tx_form', project_id=project.id, tx_id=t.id) }}">Modifica</a>
-                <form method="post" action="{{ url_for('delete_tx', project_id=project.id, tx_id=t.id) }}"
+                   href="{{ url_for('projects.edit_tx_form', project_id=project.id, tx_id=t.id) }}">Modifica</a>
+                <form method="post" action="{{ url_for('projects.delete_tx', project_id=project.id, tx_id=t.id) }}"
                       onsubmit="return confirm('Eliminare la transazione?');">
                   <button class="btn btn-sm btn-outline-danger">Elimina</button>
                 </form>
@@ -89,5 +91,5 @@
     <p class="text-muted">Nessuna transazione ancora.</p>
   {% endif %}
 
-  <p><a href="{{ url_for('index') }}">← Torna ai progetti</a></p>
+  <p><a href="{{ url_for('projects.index') }}">← Torna ai progetti</a></p>
 {% endblock %}
