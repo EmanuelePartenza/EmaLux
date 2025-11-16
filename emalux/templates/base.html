@@ -20,13 +20,19 @@
   <div class="container">
     <a class="navbar-brand" href="{{ url_for('projects.index') }}">EmaLux</a>
     <div class="ms-auto">
-      {% if session.get('user') %}
-        <span class="navbar-text me-3">Ciao <strong>{{ session['user'] }}</strong></span>
+      {% if current_user %}
+        {% if current_user.role == 'admin' %}
+          <a class="btn btn-outline-light btn-sm me-2" href="{{ url_for('auth.admin_requests') }}">Admin</a>
+        {% endif %}
+        <a class="btn btn-outline-light btn-sm me-2" href="{{ url_for('auth.account_password') }}">Password</a>
         <a class="btn btn-outline-light btn-sm" href="{{ url_for('auth.logout') }}">Logout</a>
+      {% else %}
+        <a class="btn btn-outline-light btn-sm" href="{{ url_for('auth.login') }}">Login</a>
       {% endif %}
     </div>
   </div>
 </nav>
+
 
 <main class="container">
   {% with msgs = get_flashed_messages(with_categories=true) %}

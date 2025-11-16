@@ -1,0 +1,21 @@
+{% extends "base.html" %}
+{% block title %}Richiedi account — EmaLux{% endblock %}
+{% block content %}
+  <h1 class="h4 mb-3">Richiedi un account</h1>
+  {% if error %}<div class="alert alert-danger">{{ error }}</div>{% endif %}
+  <form method="post" class="card card-body">
+    <label class="form-label">Username
+      <input class="form-control" name="username" required>
+    </label>
+    <label class="form-label mt-2">Email (opzionale)
+      <input class="form-control" name="email">
+    </label>
+    <label class="form-label mt-2">Password
+      <input class="form-control" type="password" name="password" required>
+    </label>
+    <label class="form-label mt-2">Ripeti password
+      <input class="form-control" type="password" name="password2" required>
+    </label>
+    <button class="btn btn-primary mt-3">Invia richiesta</button>
+  </form>
+{% endblock %}
